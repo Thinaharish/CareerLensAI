@@ -1,0 +1,77 @@
+# ==========================================
+# CareerLens AI
+# ==========================================
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.json
+
+# Python virtual environments
+venv/
+.venv/
+env/
+ENV/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Django database
+*.sqlite3
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm
+
+# Uploaded resumes and user documents
+Backend/media/
+Backend/uploads/
+
+# Django generated static files
+Backend/staticfiles/
+
+# Python testing and coverage
+.pytest_cache/
+.coverage
+htmlcov/
+coverage.xml
+
+# Python build files
+*.egg-info/
+build/
+
+# React and Node.js dependencies
+node_modules/
+
+# Frontend production build
+dist/
+dist-ssr/
+
+# Vite cache
+.vite/
+
+# Frontend testing
+coverage/
+
+# Log files
+*.log
+logs/
+
+# Editor configuration
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Operating system files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Temporary files
+*.tmp
+*.bak

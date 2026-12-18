@@ -1,0 +1,2332 @@
+import { useState } from "react";
+
+import {
+  BriefcaseBusiness,
+  Building2,
+  MapPin,
+  CircleCheck,
+  CircleAlert,
+  Trophy,
+  FileText,
+  Lightbulb,
+  ChevronDown,
+  Sparkles,
+  Target,
+  BrainCircuit,
+  ArrowRight,
+  Download,
+  CheckCircle2,
+  BookOpen,
+  BarChart3,
+} from "lucide-react";
+
+import {
+  motion as Motion,
+  AnimatePresence,
+} from "framer-motion";
+
+import { useNavigate } from "react-router-dom";
+
+import MatchScore from "./MatchScore";
+
+
+function AnalysisResult({ result, rank }) {
+
+  const navigate = useNavigate();
+
+  const [expanded, setExpanded] = useState(
+    rank === 1 || !rank
+  );
+
+
+  // Skill information
+
+  const matchedSkills = Array.isArray(
+    result.matched_skills
+  )
+    ? result.matched_skills
+    : [];
+
+  const missingSkills = Array.isArray(
+    result.missing_skills
+  )
+    ? result.missing_skills
+    : [];
+
+  const totalSkills =
+    matchedSkills.length + missingSkills.length;
+
+  const rawScore = Number(result.match_score);
+
+  const hasScore =
+    result.match_score != null &&
+    result.match_score !== "" &&
+    Number.isFinite(rawScore);
+
+  const score = hasScore
+    ? Math.min(100, Math.max(0, rawScore))
+    : 0;
+
+
+  // Percentage of recognized skills
+
+  const matchedPercentage = totalSkills
+    ? (matchedSkills.length / totalSkills) * 100
+    : 0;
+
+  const missingPercentage = totalSkills
+    ? (missingSkills.length / totalSkills) * 100
+    : 0;
+
+
+  // Score appearance
+
+  const getScoreDetails = () => {
+
+    if (!hasScore || totalSkills === 0) {
+
+      return {
+        label: "Insufficient data",
+        color: "#475569",
+        background: "#f1f5f9",
+        border: "#cbd5e1",
+        description:
+          "There is insufficient skill information to interpret this result.",
+      };
+
+    }
+
+    if (score >= 75) {
+
+      return {
+        label: "Strong Match",
+        color: "#047857",
+        background: "#ecfdf5",
+        border: "#a7f3d0",
+        description:
+          "Your resume covers most of the recognized skills for this role.",
+      };
+
+    }
+
+    if (score >= 50) {
+
+      return {
+        label: "Moderate Match",
+        color: "#b45309",
+        background: "#fffbeb",
+        border: "#fde68a",
+        description:
+          "Your resume demonstrates several relevant skills with opportunities for improvement.",
+      };
+
+    }
+
+    return {
+      label: "Needs Improvement",
+      color: "#dc2626",
+      background: "#fef2f2",
+      border: "#fecaca",
+      description:
+        "Several recognized job requirements were not found in your resume.",
+    };
+
+  };
+
+
+  const scoreDetails = getScoreDetails();
+
+
+  // Company initials
+
+  const companyInitials = result.company_name
+    ?.trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word[0])
+    .join("")
+    .toUpperCase();
+
+
+  // Navigate to AI Assistant
+
+  const handleAskAI = () => {
+
+    navigate("/assistant", {
+
+      state: {
+
+        resumeId:
+          result.resume_id ??
+          result.resume?.id,
+
+        jobId:
+          result.job_id ??
+          result.job?.id,
+
+      },
+
+    });
+
+  };
+
+
+  // Download individual analysis report
+
+  const handleDownload = () => {
+
+    const report = [
+
+      "CAREERLENS AI",
+      "INDIVIDUAL SKILL GAP ANALYSIS",
+      "========================================",
+      "",
+
+      `Job Title: ${result.job_title || "Not specified"}`,
+
+      `Company: ${result.company_name || "Not specified"}`,
+
+      `Location: ${result.location || "Not specified"}`,
+
+      `Resume: ${result.resume_title || "Not specified"}`,
+
+      `Generated: ${new Date().toLocaleString("en-IN")}`,
+
+      "",
+
+      "MATCH SUMMARY",
+      "----------------------------------------",
+
+      `Match Score: ${hasScore ? `${score}%` : "Unavailable"}`,
+
+      `Assessment: ${scoreDetails.label}`,
+
+      `Recognized Skills: ${totalSkills}`,
+
+      `Matched Skills: ${matchedSkills.length}`,
+
+      `Missing Skills: ${missingSkills.length}`,
+
+      "",
+
+      "MATCHED SKILLS",
+      "----------------------------------------",
+
+      ...(
+        matchedSkills.length
+          ? matchedSkills.map(
+              (skill, index) =>
+                `${index + 1}. ${skill}`
+            )
+          : ["No matching skills detected."]
+      ),
+
+      "",
+
+      "SKILLS NOT FOUND IN RESUME",
+      "----------------------------------------",
+
+      ...(
+        missingSkills.length
+          ? missingSkills.map(
+              (skill, index) =>
+                `${index + 1}. ${skill}`
+            )
+          : [
+              totalSkills
+                ? "All recognized skills were found."
+                : "No recognized skills available.",
+            ]
+      ),
+
+      "",
+
+      ...(result.ai_summary
+        ? [
+            "AI CAREER INSIGHTS",
+            "----------------------------------------",
+            result.ai_summary,
+            "",
+          ]
+        : []),
+
+      "========================================",
+
+      "Generated by CareerLens AI",
+
+      "Scores reflect recognized skill overlap and",
+      "do not represent hiring probability.",
+
+    ].join("\n");
+
+
+    const blob = new Blob(
+      [report],
+      {
+        type: "text/plain;charset=utf-8",
+      }
+    );
+
+    const url = URL.createObjectURL(blob);
+
+    const link = document.createElement("a");
+
+    const safeTitle = String(
+      result.job_title || "Job"
+    ).replace(/[^a-zA-Z0-9]+/g, "_");
+
+    link.href = url;
+
+    link.download =
+      `CareerLens_${safeTitle}_Analysis.txt`;
+
+    document.body.appendChild(link);
+
+    link.click();
+
+    link.remove();
+
+    setTimeout(() => {
+
+      URL.revokeObjectURL(url);
+
+    }, 1000);
+
+  };
+
+
+  return (
+
+    <article className="premium-analysis-card">
+
+
+      {/* Premium result styling */}
+
+      <style>{`
+
+        .premium-analysis-card {
+          position: relative;
+
+          overflow: hidden;
+
+          background: white;
+
+          border: 1px solid #dfe3ee;
+
+          border-radius: 22px;
+
+          box-shadow:
+            0 4px 12px rgba(15,23,42,0.04);
+
+          transition:
+            box-shadow 0.25s ease,
+            border-color 0.25s ease;
+
+          font-family:
+            "Segoe UI",
+            Arial,
+            sans-serif;
+
+          color: #172033;
+        }
+
+        .premium-analysis-card:hover {
+          border-color: #c4b5fd;
+
+          box-shadow:
+            0 8px 24px rgba(76,29,149,0.07);
+        }
+
+        .premium-analysis-card button {
+          cursor: pointer;
+
+          transition: all 0.22s ease;
+        }
+
+        .premium-analysis-card button:focus-visible {
+          outline: 3px solid #a78bfa;
+
+          outline-offset: 3px;
+        }
+
+        .premium-analysis-card svg {
+          flex-shrink: 0;
+        }
+
+
+        /* Top accent */
+
+        .analysis-top-accent {
+          width: 100%;
+
+          height: 4px;
+
+          background: linear-gradient(
+            90deg,
+            #7c3aed,
+            #6366f1,
+            #06b6d4
+          );
+        }
+
+        .analysis-top-accent.first-rank {
+          background: linear-gradient(
+            90deg,
+            #f59e0b,
+            #fbbf24,
+            #f97316
+          );
+        }
+
+
+        /* Header */
+
+        .analysis-card-header {
+          display: flex;
+
+          justify-content: space-between;
+
+          align-items: center;
+
+          gap: 20px;
+
+          padding: 23px 26px;
+
+          background: linear-gradient(
+            110deg,
+            #ffffff,
+            #faf9ff,
+            #f5f3ff
+          );
+        }
+
+        .analysis-header-left {
+          display: flex;
+
+          align-items: center;
+
+          gap: 16px;
+
+          flex: 1;
+
+          min-width: 0;
+        }
+
+        .analysis-company-avatar {
+          width: 56px;
+
+          height: 56px;
+
+          flex-shrink: 0;
+
+          display: flex;
+
+          align-items: center;
+
+          justify-content: center;
+
+          background: linear-gradient(
+            135deg,
+            #7c3aed,
+            #4f46e5
+          );
+
+          color: white;
+
+          font-size: 20px;
+
+          font-weight: 750;
+
+          border-radius: 16px;
+
+          box-shadow:
+            0 5px 15px rgba(124,58,237,0.20);
+        }
+
+        .analysis-job-title {
+          color: #172033;
+
+          font-size: 19px;
+
+          font-weight: 700;
+
+          letter-spacing: -0.45px;
+
+          line-height: 1.4;
+
+          overflow-wrap: anywhere;
+        }
+
+        .analysis-job-meta {
+          display: flex;
+
+          align-items: center;
+
+          flex-wrap: wrap;
+
+          gap: 15px;
+
+          margin-top: 7px;
+
+          font-size: 13px;
+
+          color: #64748b;
+        }
+
+        .analysis-job-meta span {
+          display: inline-flex;
+
+          align-items: center;
+
+          gap: 6px;
+
+          overflow-wrap: anywhere;
+        }
+
+        .analysis-header-right {
+          display: flex;
+
+          align-items: center;
+
+          gap: 12px;
+
+          flex-wrap: wrap;
+        }
+
+
+        /* Ranking badges */
+
+        .analysis-rank-badge {
+          display: inline-flex;
+
+          align-items: center;
+
+          justify-content: center;
+
+          gap: 7px;
+
+          padding: 8px 13px;
+
+          font-size: 12px;
+
+          font-weight: 650;
+
+          border-radius: 30px;
+
+          background: #f1f5f9;
+
+          border: 1px solid #e2e8f0;
+
+          color: #475569;
+
+          white-space: nowrap;
+        }
+
+        .analysis-rank-badge.best {
+          background: #fef3c7;
+
+          border-color: #fde68a;
+
+          color: #92400e;
+        }
+
+        .analysis-score-badge {
+          display: inline-flex;
+
+          align-items: center;
+
+          gap: 7px;
+
+          padding: 8px 13px;
+
+          border-radius: 30px;
+
+          font-size: 13px;
+
+          font-weight: 700;
+
+          white-space: nowrap;
+        }
+
+        .analysis-toggle {
+          display: flex;
+
+          align-items: center;
+
+          justify-content: center;
+
+          width: 39px;
+
+          height: 39px;
+
+          background: white;
+
+          border: 1px solid #ddd6fe;
+
+          color: #7c3aed;
+
+          border-radius: 11px;
+        }
+
+        .analysis-toggle:hover {
+          background: #7c3aed;
+
+          color: white;
+
+          border-color: #7c3aed;
+        }
+
+
+        /* Main body */
+
+        .analysis-card-body {
+          padding: 25px;
+
+          border-top: 1px solid #e8ebf3;
+        }
+
+        .analysis-main-grid {
+          display: grid;
+
+          grid-template-columns:
+            250px minmax(0,1fr);
+
+          gap: 23px;
+
+          align-items: stretch;
+        }
+
+
+        /* Match score panel */
+
+        .analysis-score-panel {
+          display: flex;
+
+          flex-direction: column;
+
+          align-items: center;
+
+          justify-content: center;
+
+          text-align: center;
+
+          padding: 22px;
+
+          background: linear-gradient(
+            160deg,
+            #f8f7ff,
+            #eef2ff
+          );
+
+          border: 1px solid #e2e1f2;
+
+          border-radius: 19px;
+        }
+
+        .analysis-score-heading {
+          display: flex;
+
+          align-items: center;
+
+          justify-content: center;
+
+          gap: 8px;
+
+          color: #4c1d95;
+
+          font-size: 14px;
+
+          font-weight: 650;
+
+          margin-bottom: 17px;
+        }
+
+        .analysis-score-status {
+          display: inline-flex;
+
+          align-items: center;
+
+          justify-content: center;
+
+          margin-top: 17px;
+
+          padding: 7px 15px;
+
+          border-radius: 30px;
+
+          font-size: 12px;
+
+          font-weight: 650;
+        }
+
+        .analysis-score-description {
+          margin-top: 13px;
+
+          color: #64748b;
+
+          font-size: 12px;
+
+          line-height: 1.7;
+        }
+
+
+        /* Statistics */
+
+        .analysis-stat-grid {
+          display: grid;
+
+          grid-template-columns:
+            repeat(3,minmax(0,1fr));
+
+          gap: 13px;
+        }
+
+        .analysis-stat-box {
+          display: flex;
+
+          align-items: center;
+
+          gap: 13px;
+
+          background: #f8f9fd;
+
+          border: 1px solid #e5e7ef;
+
+          border-radius: 15px;
+
+          padding: 17px;
+
+          min-width: 0;
+        }
+
+        .analysis-stat-icon {
+          width: 43px;
+
+          height: 43px;
+
+          flex-shrink: 0;
+
+          display: flex;
+
+          align-items: center;
+
+          justify-content: center;
+
+          border-radius: 12px;
+        }
+
+        .analysis-stat-value {
+          color: #172033;
+
+          font-size: 25px;
+
+          font-weight: 750;
+
+          letter-spacing: -0.6px;
+
+          line-height: 1.2;
+        }
+
+        .analysis-stat-label {
+          margin-top: 4px;
+
+          color: #64748b;
+
+          font-size: 12px;
+
+          font-weight: 500;
+        }
+
+
+        /* Skill distribution */
+
+        .analysis-distribution {
+          margin-top: 20px;
+
+          padding: 19px;
+
+          border-radius: 16px;
+
+          border: 1px solid #e5e7ef;
+
+          background: white;
+        }
+
+        .analysis-distribution-header {
+          display: flex;
+
+          align-items: center;
+
+          justify-content: space-between;
+
+          gap: 12px;
+
+          margin-bottom: 14px;
+        }
+
+        .analysis-distribution-title {
+          display: flex;
+
+          align-items: center;
+
+          gap: 8px;
+
+          color: #172033;
+
+          font-weight: 650;
+
+          font-size: 14px;
+        }
+
+        .analysis-distribution-track {
+          display: flex;
+
+          height: 12px;
+
+          width: 100%;
+
+          background: #e9edf5;
+
+          border-radius: 30px;
+
+          overflow: hidden;
+        }
+
+        .analysis-distribution-matched {
+          height: 100%;
+
+          background: linear-gradient(
+            90deg,
+            #059669,
+            #10b981
+          );
+        }
+
+        .analysis-distribution-missing {
+          height: 100%;
+
+          background: linear-gradient(
+            90deg,
+            #f87171,
+            #ef4444
+          );
+        }
+
+        .analysis-distribution-legend {
+          display: flex;
+
+          justify-content: space-between;
+
+          align-items: center;
+
+          gap: 15px;
+
+          flex-wrap: wrap;
+
+          margin-top: 13px;
+
+          font-size: 12px;
+
+          color: #64748b;
+        }
+
+        .analysis-legend-item {
+          display: flex;
+
+          align-items: center;
+
+          gap: 7px;
+
+          font-weight: 500;
+        }
+
+        .analysis-legend-dot {
+          width: 9px;
+
+          height: 9px;
+
+          border-radius: 50%;
+        }
+
+
+        /* Matched and missing skills */
+
+        .analysis-skills-grid {
+          display: grid;
+
+          grid-template-columns:
+            repeat(2,minmax(0,1fr));
+
+          gap: 19px;
+
+          margin-top: 23px;
+        }
+
+        .analysis-skill-box {
+          padding: 21px;
+
+          border-radius: 17px;
+
+          min-width: 0;
+        }
+
+        .analysis-skill-box.matched {
+          background: #f0fdf8;
+
+          border: 1px solid #a7f3d0;
+        }
+
+        .analysis-skill-box.missing {
+          background: #fff7f7;
+
+          border: 1px solid #fecaca;
+        }
+
+        .analysis-skill-heading {
+          display: flex;
+
+          align-items: center;
+
+          gap: 9px;
+
+          font-size: 16px;
+
+          font-weight: 700;
+
+          letter-spacing: -0.25px;
+        }
+
+        .analysis-skill-count {
+          display: inline-flex;
+
+          align-items: center;
+
+          justify-content: center;
+
+          padding: 4px 10px;
+
+          border-radius: 30px;
+
+          font-size: 12px;
+
+          font-weight: 700;
+
+          margin-left: auto;
+        }
+
+        .analysis-skill-description {
+          color: #64748b;
+
+          font-size: 12px;
+
+          margin-top: 7px;
+
+          line-height: 1.6;
+        }
+
+        .analysis-skill-tags {
+          display: flex;
+
+          flex-wrap: wrap;
+
+          align-items: center;
+
+          gap: 9px;
+
+          margin-top: 17px;
+        }
+
+        .analysis-skill-tag {
+          display: inline-flex;
+
+          align-items: center;
+
+          gap: 7px;
+
+          padding: 8px 12px;
+
+          background: white;
+
+          border-radius: 10px;
+
+          font-size: 13px;
+
+          font-weight: 600;
+
+          overflow-wrap: anywhere;
+
+          max-width: 100%;
+        }
+
+        .analysis-skill-tag.matched {
+          border: 1px solid #a7f3d0;
+
+          color: #047857;
+        }
+
+        .analysis-skill-tag.missing {
+          border: 1px solid #fecaca;
+
+          color: #b91c1c;
+        }
+
+
+        /* Career recommendation */
+
+        .analysis-recommendation {
+          margin-top: 22px;
+
+          display: flex;
+
+          align-items: flex-start;
+
+          gap: 15px;
+
+          padding: 21px;
+
+          background: linear-gradient(
+            110deg,
+            #f5f3ff,
+            #eef2ff
+          );
+
+          border: 1px solid #ddd6fe;
+
+          border-radius: 17px;
+        }
+
+        .analysis-recommendation-icon {
+          width: 43px;
+
+          height: 43px;
+
+          display: flex;
+
+          align-items: center;
+
+          justify-content: center;
+
+          background: white;
+
+          color: #7c3aed;
+
+          border-radius: 13px;
+
+          flex-shrink: 0;
+
+          box-shadow: 0 3px 9px #7c3aed12;
+        }
+
+        .analysis-recommendation-title {
+          font-size: 15px;
+
+          font-weight: 700;
+
+          color: #5b21b6;
+        }
+
+        .analysis-recommendation-text {
+          font-size: 13px;
+
+          color: #554b71;
+
+          line-height: 1.8;
+
+          margin-top: 7px;
+
+          overflow-wrap: anywhere;
+        }
+
+
+        /* AI summary */
+
+        .analysis-ai-summary {
+          margin-top: 22px;
+
+          padding: 23px;
+
+          border-radius: 18px;
+
+          background: linear-gradient(
+            115deg,
+            #16172e,
+            #25204c,
+            #382b70
+          );
+
+          color: white;
+        }
+
+        .analysis-ai-heading {
+          display: flex;
+
+          align-items: center;
+
+          gap: 11px;
+
+          font-size: 16px;
+
+          font-weight: 700;
+        }
+
+        .analysis-ai-summary-text {
+          margin-top: 13px;
+
+          color: #e5e0ff;
+
+          font-size: 14px;
+
+          line-height: 1.9;
+
+          white-space: pre-wrap;
+
+          overflow-wrap: anywhere;
+        }
+
+
+        /* Footer */
+
+        .analysis-card-footer {
+          display: flex;
+
+          align-items: center;
+
+          justify-content: space-between;
+
+          gap: 16px;
+
+          flex-wrap: wrap;
+
+          padding: 18px 25px;
+
+          background: #f8f9fd;
+
+          border-top: 1px solid #e5e7ef;
+        }
+
+        .analysis-resume-reference {
+          display: flex;
+
+          align-items: center;
+
+          gap: 11px;
+
+          min-width: 0;
+
+          flex: 1;
+        }
+
+        .analysis-resume-reference-icon {
+          display: flex;
+
+          align-items: center;
+
+          justify-content: center;
+
+          width: 39px;
+
+          height: 39px;
+
+          border-radius: 11px;
+
+          background: #ede9fe;
+
+          color: #7c3aed;
+
+          flex-shrink: 0;
+        }
+
+        .analysis-resume-name {
+          font-size: 13px;
+
+          font-weight: 600;
+
+          color: #334155;
+
+          overflow: hidden;
+
+          white-space: nowrap;
+
+          text-overflow: ellipsis;
+        }
+
+        .analysis-footer-actions {
+          display: flex;
+
+          align-items: center;
+
+          gap: 11px;
+        }
+
+        .analysis-report-btn {
+          display: inline-flex;
+
+          align-items: center;
+
+          justify-content: center;
+
+          gap: 8px;
+
+          padding: 11px 16px;
+
+          background: white;
+
+          border: 1px solid #c4b5fd;
+
+          color: #6d28d9;
+
+          border-radius: 11px;
+
+          font-size: 13px;
+
+          font-weight: 600;
+
+          white-space: nowrap;
+        }
+
+        .analysis-report-btn:hover {
+          background: #ede9fe;
+
+          border-color: #8b5cf6;
+        }
+
+        .analysis-ask-btn {
+          display: inline-flex;
+
+          align-items: center;
+
+          justify-content: center;
+
+          gap: 8px;
+
+          padding: 12px 18px;
+
+          background: linear-gradient(
+            120deg,
+            #7c3aed,
+            #5b3ada,
+            #4f46e5
+          );
+
+          color: white;
+
+          border-radius: 11px;
+
+          font-size: 13px;
+
+          font-weight: 650;
+
+          box-shadow:
+            0 4px 12px rgba(109,40,217,0.20);
+
+          white-space: nowrap;
+        }
+
+        .analysis-ask-btn:hover {
+          transform: translateY(-2px);
+
+          box-shadow:
+            0 7px 17px rgba(109,40,217,0.30);
+        }
+
+
+        /* Responsive layouts */
+
+        @media (max-width: 1250px) {
+
+          .analysis-main-grid {
+            grid-template-columns:
+              210px minmax(0,1fr);
+          }
+
+          .analysis-stat-box {
+            padding: 14px;
+
+            gap: 9px;
+          }
+
+          .analysis-stat-icon {
+            width: 37px;
+
+            height: 37px;
+          }
+
+          .analysis-stat-value {
+            font-size: 21px;
+          }
+
+        }
+
+        @media (max-width: 1050px) {
+
+          .analysis-main-grid {
+            grid-template-columns: 1fr;
+          }
+
+          .analysis-card-header {
+            flex-wrap: wrap;
+          }
+
+          .analysis-score-panel {
+            padding: 20px;
+          }
+
+        }
+
+        @media (max-width: 768px) {
+
+          .analysis-card-header {
+            padding: 19px;
+
+            gap: 15px;
+          }
+
+          .analysis-card-body {
+            padding: 18px;
+          }
+
+          .analysis-skills-grid {
+            grid-template-columns: 1fr;
+          }
+
+          .analysis-stat-grid {
+            gap: 10px;
+          }
+
+          .analysis-stat-box {
+            flex-direction: column;
+
+            align-items: flex-start;
+          }
+
+          .analysis-header-right {
+            width: 100%;
+          }
+
+          .analysis-toggle {
+            margin-left: auto;
+          }
+
+          .analysis-card-footer {
+            padding: 17px;
+          }
+
+          .analysis-footer-actions {
+            width: 100%;
+          }
+
+          .analysis-report-btn,
+          .analysis-ask-btn {
+            flex: 1;
+          }
+
+        }
+
+        @media (max-width: 480px) {
+
+          .analysis-company-avatar {
+            width: 46px;
+
+            height: 46px;
+
+            font-size: 17px;
+          }
+
+          .analysis-job-title {
+            font-size: 16px;
+          }
+
+          .analysis-job-meta {
+            gap: 8px;
+
+            font-size: 12px;
+          }
+
+          .analysis-header-right {
+            gap: 8px;
+          }
+
+          .analysis-rank-badge,
+          .analysis-score-badge {
+            padding: 7px 10px;
+
+            font-size: 11px;
+          }
+
+          .analysis-stat-box {
+            padding: 12px;
+          }
+
+          .analysis-stat-label {
+            font-size: 11px;
+          }
+
+          .analysis-skill-box {
+            padding: 16px;
+          }
+
+          .analysis-recommendation {
+            padding: 15px;
+
+            gap: 11px;
+          }
+
+          .analysis-recommendation-icon {
+            width: 35px;
+
+            height: 35px;
+          }
+
+          .analysis-footer-actions {
+            flex-direction: column;
+          }
+
+          .analysis-report-btn,
+          .analysis-ask-btn {
+            width: 100%;
+          }
+
+        }
+
+      `}</style>
+
+
+      {/* Top gradient accent */}
+
+      <div
+        className={`analysis-top-accent ${
+          rank === 1 ? "first-rank" : ""
+        }`}
+      />
+
+
+      {/* Job information header */}
+
+      <div className="analysis-card-header">
+
+
+        {/* Job details */}
+
+        <div className="analysis-header-left">
+
+          <div className="analysis-company-avatar">
+
+            {companyInitials || (
+
+              <BriefcaseBusiness size={26} />
+
+            )}
+
+          </div>
+
+
+          <div className="min-w-0">
+
+            <h3 className="analysis-job-title">
+
+              {result.job_title}
+
+            </h3>
+
+
+            <div className="analysis-job-meta">
+
+              <span>
+
+                <Building2 size={15} />
+
+                {result.company_name ||
+                  "Company not specified"}
+
+              </span>
+
+
+              <span>
+
+                <MapPin size={15} />
+
+                {result.location ||
+                  "Location not specified"}
+
+              </span>
+
+            </div>
+
+          </div>
+
+        </div>
+
+
+        {/* Rank and score */}
+
+        <div className="analysis-header-right">
+
+          {rank === 1 && (
+
+            <div className="analysis-rank-badge best">
+
+              <Trophy size={16} />
+
+              Highest Match
+
+            </div>
+
+          )}
+
+
+          {rank > 1 && (
+
+            <div className="analysis-rank-badge">
+
+              Rank #{rank}
+
+            </div>
+
+          )}
+
+
+          <div
+            className="analysis-score-badge"
+            style={{
+              color: scoreDetails.color,
+              background: scoreDetails.background,
+              border: `1px solid ${scoreDetails.border}`,
+            }}
+          >
+
+            <Target size={16} />
+
+            {hasScore ? `${score}% Match` : "No score"}
+
+          </div>
+
+
+          {/* Expand and collapse */}
+
+          <button
+            type="button"
+            onClick={() => setExpanded(!expanded)}
+            className="analysis-toggle"
+            aria-expanded={expanded}
+            aria-label={
+              expanded
+                ? "Collapse analysis"
+                : "Expand analysis"
+            }
+            title={
+              expanded
+                ? "Collapse analysis"
+                : "Expand analysis"
+            }
+          >
+
+            <ChevronDown
+              size={21}
+              className={`transition-transform
+              duration-300 ${
+                expanded ? "rotate-180" : ""
+              }`}
+            />
+
+          </button>
+
+        </div>
+
+      </div>
+
+
+      {/* Expandable analysis content */}
+
+      <AnimatePresence initial={false}>
+
+        {expanded && (
+
+          <Motion.div
+            initial={{
+              height: 0,
+              opacity: 0,
+            }}
+            animate={{
+              height: "auto",
+              opacity: 1,
+            }}
+            exit={{
+              height: 0,
+              opacity: 0,
+            }}
+            transition={{
+              duration: 0.3,
+            }}
+            style={{
+              overflow: "hidden",
+            }}
+          >
+
+
+            {/* Main analysis body */}
+
+            <div className="analysis-card-body">
+
+
+              <div className="analysis-main-grid">
+
+
+                {/* Circular match score */}
+
+                <div className="analysis-score-panel">
+
+                  <div className="analysis-score-heading">
+
+                    <Target size={19} />
+
+                    Match Score
+
+                  </div>
+
+
+                  {hasScore ? (
+
+                    <MatchScore score={score} />
+
+                  ) : (
+
+                    <div className="flex h-32 w-32
+                      items-center justify-center
+                      rounded-full border-8
+                      border-slate-200 text-3xl
+                      font-bold text-slate-400">
+
+                      —
+
+                    </div>
+
+                  )}
+
+
+                  <div
+                    className="analysis-score-status"
+                    style={{
+                      color: scoreDetails.color,
+                      background: scoreDetails.background,
+                      border:
+                        `1px solid ${scoreDetails.border}`,
+                    }}
+                  >
+
+                    {scoreDetails.label}
+
+                  </div>
+
+
+                  <p className="analysis-score-description">
+
+                    {scoreDetails.description}
+
+                  </p>
+
+                </div>
+
+
+                {/* Skill statistics */}
+
+                <div className="min-w-0">
+
+
+                  <div className="analysis-stat-grid">
+
+
+                    {/* Total recognized skills */}
+
+                    <div className="analysis-stat-box">
+
+                      <div
+                        className="analysis-stat-icon"
+                        style={{
+                          background: "#ede9fe",
+                          color: "#7c3aed",
+                        }}
+                      >
+
+                        <BarChart3 size={22} />
+
+                      </div>
+
+                      <div>
+
+                        <p className="analysis-stat-value">
+
+                          {totalSkills}
+
+                        </p>
+
+                        <p className="analysis-stat-label">
+
+                          Total Skills
+
+                        </p>
+
+                      </div>
+
+                    </div>
+
+
+                    {/* Matched skills */}
+
+                    <div className="analysis-stat-box">
+
+                      <div
+                        className="analysis-stat-icon"
+                        style={{
+                          background: "#d1fae5",
+                          color: "#059669",
+                        }}
+                      >
+
+                        <CircleCheck size={22} />
+
+                      </div>
+
+                      <div>
+
+                        <p
+                          className="analysis-stat-value"
+                          style={{
+                            color: "#059669",
+                          }}
+                        >
+
+                          {matchedSkills.length}
+
+                        </p>
+
+                        <p className="analysis-stat-label">
+
+                          Matched
+
+                        </p>
+
+                      </div>
+
+                    </div>
+
+
+                    {/* Missing skills */}
+
+                    <div className="analysis-stat-box">
+
+                      <div
+                        className="analysis-stat-icon"
+                        style={{
+                          background: "#fee2e2",
+                          color: "#dc2626",
+                        }}
+                      >
+
+                        <CircleAlert size={22} />
+
+                      </div>
+
+                      <div>
+
+                        <p
+                          className="analysis-stat-value"
+                          style={{
+                            color: "#dc2626",
+                          }}
+                        >
+
+                          {missingSkills.length}
+
+                        </p>
+
+                        <p className="analysis-stat-label">
+
+                          Missing
+
+                        </p>
+
+                      </div>
+
+                    </div>
+
+                  </div>
+
+
+                  {/* Skill distribution chart */}
+
+                  <div className="analysis-distribution">
+
+                    <div className="analysis-distribution-header">
+
+                      <div className="analysis-distribution-title">
+
+                        <BarChart3
+                          size={18}
+                          color="#7c3aed"
+                        />
+
+                        Skill Distribution
+
+                      </div>
+
+                      <span className="text-sm
+                        font-semibold text-violet-700">
+
+                        {matchedSkills.length} / {totalSkills}
+
+                      </span>
+
+                    </div>
+
+
+                    {totalSkills > 0 ? (
+
+                      <>
+
+                        <div
+                          className="analysis-distribution-track"
+                          role="img"
+                          aria-label={
+                            `${matchedSkills.length} matched and ` +
+                            `${missingSkills.length} missing skills`
+                          }
+                        >
+
+                          <Motion.div
+                            className="analysis-distribution-matched"
+                            initial={{
+                              width: 0,
+                            }}
+                            animate={{
+                              width: `${matchedPercentage}%`,
+                            }}
+                            transition={{
+                              duration: 0.8,
+                            }}
+                          />
+
+
+                          <Motion.div
+                            className="analysis-distribution-missing"
+                            initial={{
+                              width: 0,
+                            }}
+                            animate={{
+                              width: `${missingPercentage}%`,
+                            }}
+                            transition={{
+                              duration: 0.8,
+                            }}
+                          />
+
+                        </div>
+
+
+                        <div className="analysis-distribution-legend">
+
+                          <div className="analysis-legend-item">
+
+                            <span
+                              className="analysis-legend-dot"
+                              style={{
+                                background: "#10b981",
+                              }}
+                            />
+
+                            Matched{" "}
+                            {matchedPercentage.toFixed(1)}%
+
+                          </div>
+
+
+                          <div className="analysis-legend-item">
+
+                            <span
+                              className="analysis-legend-dot"
+                              style={{
+                                background: "#ef4444",
+                              }}
+                            />
+
+                            Missing{" "}
+                            {missingPercentage.toFixed(1)}%
+
+                          </div>
+
+                        </div>
+
+                      </>
+
+                    ) : (
+
+                      <p className="text-sm text-slate-500">
+
+                        No recognized skills available.
+
+                      </p>
+
+                    )}
+
+                  </div>
+
+
+                  {/* Analysis explanation */}
+
+                  <div className="mt-4 flex items-start
+                    gap-3 rounded-xl border
+                    border-indigo-100 bg-indigo-50 p-4">
+
+                    <Lightbulb
+                      size={19}
+                      color="#6366f1"
+                    />
+
+                    <p className="text-xs leading-6
+                      text-indigo-800">
+
+                      Your resume contains{" "}
+
+                      <strong>
+                        {matchedSkills.length}
+                      </strong>
+
+                      {" "}of the{" "}
+
+                      <strong>
+                        {totalSkills}
+                      </strong>
+
+                      {" "}recognized skills in this
+                      job description. Review any
+                      missing skills against your
+                      actual experience.
+
+                    </p>
+
+                  </div>
+
+                </div>
+
+              </div>
+
+
+              {/* Matched and missing skill panels */}
+
+              <div className="analysis-skills-grid">
+
+
+                {/* Matched skills */}
+
+                <section className="analysis-skill-box matched">
+
+                  <div
+                    className="analysis-skill-heading"
+                    style={{
+                      color: "#047857",
+                    }}
+                  >
+
+                    <CircleCheck size={21} />
+
+                    Matched Skills
+
+                    <span
+                      className="analysis-skill-count"
+                      style={{
+                        background: "#d1fae5",
+                        color: "#047857",
+                      }}
+                    >
+
+                      {matchedSkills.length}
+
+                    </span>
+
+                  </div>
+
+
+                  <p className="analysis-skill-description">
+
+                    Skills identified in both your
+                    resume and the job description.
+
+                  </p>
+
+
+                  <div className="analysis-skill-tags">
+
+                    {matchedSkills.length > 0 ? (
+
+                      matchedSkills.map((skill, index) => (
+
+                        <Motion.span
+                          key={`${skill}-${index}`}
+                          initial={{
+                            opacity: 0,
+                            y: 6,
+                          }}
+                          animate={{
+                            opacity: 1,
+                            y: 0,
+                          }}
+                          transition={{
+                            duration: 0.2,
+                            delay: Math.min(index, 8) * 0.04,
+                          }}
+                          className="analysis-skill-tag matched"
+                        >
+
+                          <CheckCircle2 size={15} />
+
+                          {skill}
+
+                        </Motion.span>
+
+                      ))
+
+                    ) : (
+
+                      <p className="text-sm text-slate-500">
+
+                        No matching skills detected.
+
+                      </p>
+
+                    )}
+
+                  </div>
+
+                </section>
+
+
+                {/* Missing skills */}
+
+                <section className="analysis-skill-box missing">
+
+                  <div
+                    className="analysis-skill-heading"
+                    style={{
+                      color: "#b91c1c",
+                    }}
+                  >
+
+                    <CircleAlert size={21} />
+
+                    Missing Skills
+
+                    <span
+                      className="analysis-skill-count"
+                      style={{
+                        background: "#fee2e2",
+                        color: "#b91c1c",
+                      }}
+                    >
+
+                      {missingSkills.length}
+
+                    </span>
+
+                  </div>
+
+
+                  <p className="analysis-skill-description">
+
+                    Job requirements that were not
+                    detected in your resume.
+
+                  </p>
+
+
+                  <div className="analysis-skill-tags">
+
+                    {missingSkills.length > 0 ? (
+
+                      missingSkills.map((skill, index) => (
+
+                        <Motion.span
+                          key={`${skill}-${index}`}
+                          initial={{
+                            opacity: 0,
+                            y: 6,
+                          }}
+                          animate={{
+                            opacity: 1,
+                            y: 0,
+                          }}
+                          transition={{
+                            duration: 0.2,
+                            delay: Math.min(index, 8) * 0.04,
+                          }}
+                          className="analysis-skill-tag missing"
+                        >
+
+                          <CircleAlert size={15} />
+
+                          {skill}
+
+                        </Motion.span>
+
+                      ))
+
+                    ) : (
+
+                      <p className="text-sm font-medium
+                        text-emerald-700">
+
+                        {totalSkills > 0
+                          ? "All recognized skills were found."
+                          : "No recognized skills available."}
+
+                      </p>
+
+                    )}
+
+                  </div>
+
+                </section>
+
+              </div>
+
+
+              {/* Dynamic improvement suggestions */}
+
+              <section className="analysis-recommendation">
+
+                <div
+                  className="analysis-recommendation-icon"
+                >
+
+                  <BookOpen size={22} />
+
+                </div>
+
+
+                <div className="min-w-0">
+
+                  <h4
+                    className="analysis-recommendation-title"
+                  >
+
+                    Recommended Next Steps
+
+                  </h4>
+
+
+                  {missingSkills.length > 0 ? (
+
+                    <div
+                      className="analysis-recommendation-text"
+                    >
+
+                      <p>
+
+                        Review the following skills
+                        against your existing experience.
+
+                      </p>
+
+                      <div className="mt-3 flex
+                        flex-wrap gap-2">
+
+                        {missingSkills
+                          .slice(0, 5)
+                          .map((skill, index) => (
+
+                            <span
+                              key={`${skill}-${index}`}
+                              className="rounded-lg
+                              border border-violet-200
+                              bg-white px-3 py-1.5
+                              text-xs font-semibold
+                              text-violet-700"
+                            >
+
+                              {skill}
+
+                            </span>
+
+                          ))}
+
+                      </div>
+
+
+                      <p className="mt-3">
+
+                        If you already have experience
+                        with these skills, describe the
+                        relevant projects in your resume.
+                        Otherwise, consider building
+                        practical projects and learning
+                        the required concepts.
+
+                      </p>
+
+                    </div>
+
+                  ) : totalSkills > 0 ? (
+
+                    <p
+                      className="analysis-recommendation-text"
+                    >
+
+                      Your resume covers all recognized
+                      skills for this role. Focus on
+                      demonstrating measurable achievements,
+                      practical experience and project
+                      outcomes during your interview.
+
+                    </p>
+
+                  ) : (
+
+                    <p
+                      className="analysis-recommendation-text"
+                    >
+
+                      Add a more detailed job description
+                      containing technical requirements,
+                      tools and responsibilities, then
+                      run the analysis again.
+
+                    </p>
+
+                  )}
+
+                </div>
+
+              </section>
+
+
+              {/* AI generated career insights */}
+
+              {result.ai_summary && (
+
+                <section className="analysis-ai-summary">
+
+                  <div className="analysis-ai-heading">
+
+                    <div className="rounded-xl
+                      border border-white/20
+                      bg-white/10 p-2.5">
+
+                      <BrainCircuit size={23} />
+
+                    </div>
+
+                    AI Career Insights
+
+                    <Sparkles
+                      size={18}
+                      color="#c4b5fd"
+                    />
+
+                  </div>
+
+
+                  <div className="analysis-ai-summary-text">
+
+                    {result.ai_summary}
+
+                  </div>
+
+                </section>
+
+              )}
+
+            </div>
+
+
+            {/* Footer */}
+
+            <div className="analysis-card-footer">
+
+
+              {/* Resume reference */}
+
+              <div className="analysis-resume-reference">
+
+                <div
+                  className="analysis-resume-reference-icon"
+                >
+
+                  <FileText size={20} />
+
+                </div>
+
+                <div className="min-w-0">
+
+                  <p className="mb-1 text-xs
+                    text-slate-500">
+
+                    Analyzed resume
+
+                  </p>
+
+                  <p
+                    className="analysis-resume-name"
+                    title={result.resume_title}
+                  >
+
+                    {result.resume_title ||
+                      "Resume information unavailable"}
+
+                  </p>
+
+                </div>
+
+              </div>
+
+
+              {/* Footer actions */}
+
+              <div className="analysis-footer-actions">
+
+
+                {/* Download report */}
+
+                <button
+                  type="button"
+                  onClick={handleDownload}
+                  className="analysis-report-btn"
+                >
+
+                  <Download size={17} />
+
+                  Download Report
+
+                </button>
+
+
+                {/* AI Assistant */}
+
+                <button
+                  type="button"
+                  onClick={handleAskAI}
+                  className="analysis-ask-btn"
+                >
+
+                  <Sparkles size={17} />
+
+                  Ask AI
+
+                  <ArrowRight size={16} />
+
+                </button>
+
+              </div>
+
+            </div>
+
+          </Motion.div>
+
+        )}
+
+      </AnimatePresence>
+
+    </article>
+
+  );
+
+}
+
+export default AnalysisResult;
